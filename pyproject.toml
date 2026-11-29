@@ -3,7 +3,7 @@ requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "123Drive"
+name = "py123d_flow"
 version = "0.3.2"
 description = "123D arrow files -> PufferDrive binaries"
 readme = "README.md"
@@ -41,7 +41,7 @@ dev = [
   "ty==0.0.48",
 ]
 all = [
-  "123Drive[viz,dev]",
+  "py123d_flow[viz,dev]",
 ]
 
 [project.scripts]
@@ -60,9 +60,9 @@ viz = ["web/static/*"]
 docker_tools = ["dockerfiles/*", "*.py"]
 
 [project.urls]
-Homepage = "https://github.com/vcharraut/123Drive"
-Repository = "https://github.com/vcharraut/123Drive"
-Issues = "https://github.com/vcharraut/123Drive/issues"
+Homepage = "https://github.com/OpenGigaflow/py123d_flow"
+Repository = "https://github.com/OpenGigaflow/py123d_flow"
+Issues = "https://github.com/OpenGigaflow/py123d_flow/issues"
 
 [tool.ruff]
 line-length = 120

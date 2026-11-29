@@ -1,6 +1,6 @@
 """Serialize a PufferScenario to PufferDrive binary format.
 
-Full binary layout is specified in ``docs/binary-format.md``; enum values are in ``puffer_types.py``.
+The write order in ``scenario_to_binary`` is the binary layout; enum values are in ``puffer_types.py``.
 """
 
 import struct
@@ -43,9 +43,8 @@ def _write_dynamic_states(buf: bytearray, track: schema.Track) -> np.ndarray:
 def scenario_to_binary(scenario: schema.PufferScenario) -> bytes:
     """Serialize a PufferScenario into the PufferDrive .bin format.
 
-    See the module docstring for the full binary layout. Map elements must already be
-    serializable (>= min_points geometry) — transforms.sanitize.prune_invalid_map_elements
-    guarantees this before reindexing.
+    Map elements must already be serializable (>= min_points geometry) —
+    transforms.sanitize.prune_invalid_map_elements guarantees this before reindexing.
 
     Returns:
         ``bytes`` containing the serialized scenario.

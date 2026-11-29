@@ -1,89 +1,42 @@
 # docker_tools
 
-Build-only CLI for 123Drive Docker images. Produce reusable images for both pipeline steps, then run them however you want.
+`uv run build` builds Docker images for both pipeline stages. It only builds: run the images with any container runtime (Docker, Kubernetes, Slurm).
 
-Install policy:
-
-- `uv sync` installs everything needed for `convert` and `build`
-- the `123drive` image installs the repo with `uv sync --frozen`
-- Docker builds require BuildKit because the Dockerfiles use `RUN --mount=type=cache`
-
-## Images
-
-| Image              | Dockerfile                        | Purpose                         |
-| ------------------ | --------------------------------- | ------------------------------- |
-| `py123d-{dataset}` | `dockerfiles/py123d.Dockerfile`   | Raw dataset → 123D Arrow        |
-| `123drive:latest`  | `dockerfiles/123drive.Dockerfile` | 123D Arrow → PufferDrive `.bin` |
-
-The `py123d` image pins `py123d` to the same version as the `pyproject.toml` dependency
-(build arg `PY123D_VERSION`, default `v0.6.0`) so the two pipeline stages stay in lockstep.
-
-## Supported py123d datasets
-
-| Dataset       | Extras   |
-| ------------- | -------- |
-| `nuplan`      | `nuplan` |
-| `nuplan-mini` | `nuplan` |
-| `wod-motion`  | `waymo`  |
-| `av2-sensor`  | `av2`    |
+| Image | Dockerfile | Stage |
+| --- | --- | --- |
+| `py123d-<dataset>` | `dockerfiles/py123d.Dockerfile` | raw dataset → py123d Arrow, without camera, lidar and custom modalities |
+| `py123d_flow` | `dockerfiles/py123d_flow.Dockerfile` | py123d Arrow → PufferDrive `.bin` |
 
 ## Build
 
+Docker needs BuildKit, because the Dockerfiles use `RUN --mount=type=cache`.
+
 ```bash
-uv sync
-
-# Build one py123d image per dataset
-uv run build py123d --dataset nuplan-mini
-
-# Build 123Drive runtime image from the current checkout
-uv run build 123drive
-
-# Print docker commands without executing
-uv run build py123d --dataset wod-motion --dry_run
-uv run build 123drive --dry_run
+uv run build py123d --dataset nuplan-mini   # dataset names: DATASETS in cli.py
+uv run build py123d_flow                    # packs the current checkout
+uv run build py123d_flow --dry_run          # prints the docker commands only
 ```
 
-To build a specific `123Drive` version, check out that branch, tag, or commit locally first, then run `uv run build 123drive`.
+- To build another py123d_flow version, check it out first.
+- `py123d-<dataset>` clones the py123d tag set by `PY123D_VERSION` in its Dockerfile. Keep that tag inside the `py123d` range in `pyproject.toml`, so both stages agree on the Arrow format.
+- `--push <registry>` also tags and pushes the image.
 
 ## Run
 
-The CLI only builds images. Run them with Docker, Kubernetes, Slurm, or any container runtime.
-
-Both images follow the same convention: **read from `/input`, write to `/output`**. Mount your host directories to these paths with `-v <host_path>:<container_path>`.
-
-### py123d image
-
-BEV-only extraction (no cameras, no lidar). Runtime args:
-
-| Arg | Default | Description |
-|-----|---------|-------------|
-| `--splits` | all | Split override |
-| `--worker_type` | `ray` | `ray`, `process_pool`, or `thread_pool` |
-| `--workers` | 80% CPUs | Conversion workers |
+Both images read from `/input` and write to `/output`: mount host folders there. Give both a high `nofile` limit and a large `--shm-size`, as below.
 
 ```bash
+# Raw dataset → Arrow. For nuPlan, mount the folder that holds maps/ and nuplan-v1.1/.
 docker run --rm \
-  -v /data/nuplan:/input \          # host dataset dir  → container /input
-  -v /data/py123d_out:/output \     # host output dir   → container /output
-  --shm-size=10g \
-  --ulimit nofile=1048576:1048576 \
-  py123d-nuplan-mini \
-  --splits nuplan-mini_train nuplan-mini_val
+  -v /data/nuplan:/input -v /data/py123d_out:/output \
+  --shm-size=10g --ulimit nofile=1048576:1048576 \
+  py123d-nuplan-mini --splits nuplan-mini_train nuplan-mini_val
+
+# Arrow → .bin. Arguments after the image name go to `convert`.
+docker run --rm \
+  -v /data/py123d_out:/input -v /data/bins:/output \
+  --shm-size=10g --ulimit nofile=1048576:1048576 \
+  py123d_flow --preset nuplan --datasets nuplan-mini --workers 8
 ```
 
-For nuPlan, mount the root containing both `maps/` and `nuplan-v1.1/`.
-
-### 123Drive image
-
-Converts py123d output to PufferDrive `.bin`. Accepts all `convert` CLI args (see `src/bin_factory/main.py`).
-
-```bash
-docker run --rm \
-  -v /data/py123d_out:/input \      # py123d output     → container /input
-  -v /data/bins:/output \           # binary output     → container /output
-  --ulimit nofile=1048576:1048576 \
-  --shm-size=10g \
-  123drive \
-  --workers 8 \
-  --validate_level 1
-```
+`py123d_entrypoint.py` lists the arguments of the `py123d-<dataset>` image.

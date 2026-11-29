@@ -1,4 +1,4 @@
-"""Build CLI for py123d/123Drive Docker images."""
+"""Build CLI for py123d/py123d_flow Docker images."""
 
 import argparse
 import pathlib
@@ -61,7 +61,7 @@ def cmd_py123d(args: argparse.Namespace) -> None:
         push_image(tag, args.push, args.dry_run)
 
 
-def cmd_123drive(args: argparse.Namespace) -> None:
+def cmd_py123d_flow(args: argparse.Namespace) -> None:
     cmd = [
         "docker",
         "build",
@@ -69,9 +69,9 @@ def cmd_123drive(args: argparse.Namespace) -> None:
         "--build-arg",
         f"PYTHON_VERSION={DEFAULT_PY_VERSION}",
         "-f",
-        str(DOCKERFILES / "123drive.Dockerfile"),
+        str(DOCKERFILES / "py123d_flow.Dockerfile"),
         "-t",
-        "123drive",
+        "py123d_flow",
         str(REPO_ROOT),
     ]
 
@@ -82,11 +82,11 @@ def cmd_123drive(args: argparse.Namespace) -> None:
             sys.exit(result.returncode)
 
     if args.push:
-        push_image("123drive", args.push, args.dry_run)
+        push_image("py123d_flow", args.push, args.dry_run)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="build", description="Build Docker images for py123d/123Drive pipeline")
+    parser = argparse.ArgumentParser(prog="build", description="Build Docker images for py123d/py123d_flow pipeline")
     sub = parser.add_subparsers(dest="command", required=True)
 
     py123d_parser = sub.add_parser("py123d", help="Build py123d dataset image")
@@ -95,13 +95,13 @@ def main() -> None:
     py123d_parser.add_argument("--dry_run", action="store_true", help="Print commands without running")
     py123d_parser.add_argument("--push", help="Registry to tag + push to")
 
-    drive_parser = sub.add_parser("123drive", help="Build 123Drive converter image")
-    drive_parser.add_argument("--no_cache", action="store_true", help="Build without Docker cache")
-    drive_parser.add_argument("--dry_run", action="store_true", help="Print commands without running")
-    drive_parser.add_argument("--push", help="Registry to tag + push to")
+    flow_parser = sub.add_parser("py123d_flow", help="Build py123d_flow converter image")
+    flow_parser.add_argument("--no_cache", action="store_true", help="Build without Docker cache")
+    flow_parser.add_argument("--dry_run", action="store_true", help="Print commands without running")
+    flow_parser.add_argument("--push", help="Registry to tag + push to")
 
     args = parser.parse_args()
-    {"py123d": cmd_py123d, "123drive": cmd_123drive}[args.command](args)
+    {"py123d": cmd_py123d, "py123d_flow": cmd_py123d_flow}[args.command](args)
 
 
 if __name__ == "__main__":

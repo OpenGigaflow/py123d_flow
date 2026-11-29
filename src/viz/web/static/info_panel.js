@@ -1,4 +1,4 @@
-/* 123Drive Viz — selection/info panel renderer */
+/* py123d_flow Viz — selection/info panel renderer */
 'use strict';
 
 (function initVizInfoPanel(globalScope) {

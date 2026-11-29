@@ -178,7 +178,7 @@ async def export_mp4(request: Request, name: str = "scenario") -> FileResponse:
 def main() -> None:
     import uvicorn
 
-    parser = argparse.ArgumentParser(description="123Drive Server")
+    parser = argparse.ArgumentParser(description="py123d_flow Server")
     parser.add_argument("--dir", required=True, help="Directory with .bin scenario files")
     parser.add_argument("--port", type=int, default=8080, help="Port to run on")
     args = parser.parse_args()

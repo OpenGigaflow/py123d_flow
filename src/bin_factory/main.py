@@ -324,7 +324,7 @@ def main() -> int:
 
     pathlib.Path(args.output).mkdir(parents=True, exist_ok=True)
 
-    log.info("123Drive: %s -> %s", py123d_data_root, args.output)
+    log.info("py123d_flow: %s -> %s", py123d_data_root, args.output)
     log.info(
         "Filters - datasets: %s, split_types: %s, split_names: %s, log_names: %s, duration_s: %s, map_only: %s",
         args.datasets,

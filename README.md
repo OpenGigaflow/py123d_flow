@@ -1,203 +1,97 @@
-# 123Drive
+# py123d_flow
 
-Convert [py123d](https://github.com/autonomousvision/py123d) arrow datasets to [PufferDrive](https://github.com/Emerge-Lab/PufferDrive) `.bin` files.
+Convert [py123d](https://github.com/kesai-labs/py123d) Arrow datasets into [PufferDrive](https://github.com/Emerge-Lab/PufferDrive) `.bin` scenarios.
 
 ```text
-raw dataset -> [123D] -> .arrow -> [123Drive] -> .bin
+raw dataset → [py123d] → .arrow → [py123d_flow] → .bin → PufferDrive
 ```
 
 ## Install
 
-`123Drive` is `uv`-only. Use Python `3.11`-`3.13` from a local git checkout.
-
-Pick the extra that matches your workflow:
-
-- `uv sync`: dataset conversion (base dependencies)
-- `uv sync --extra viz`: browser viewer
-- `uv sync --extra all`: everything
-
-`uv sync` without extras installs only the minimal base package.
-
-## First 5 Minutes
-
-Convert only:
+Use [uv](https://docs.astral.sh/uv/) and Python 3.11–3.13 in a git checkout:
 
 ```bash
-uv sync
-uv run convert --py123d_path /data/123d --output ./output
+uv sync               # convert, mapforge, build
+uv sync --extra viz   # adds the web viewer
+uv sync --extra all   # adds the viewer and the dev tools
 ```
 
-Inspect existing `.bin` output in the browser:
+## Quickstart
+
+Convert the two WOD-Motion logs committed in `tests/py123d_data`, then open them in the viewer:
 
 ```bash
 uv sync --extra viz
-uv run web --dir ./output
+uv run convert --preset wod-motion --py123d_path tests/py123d_data --output ./output
+uv run web --dir ./output   # http://localhost:8080
 ```
 
-Open `http://localhost:8080`.
+For your own data, set `--py123d_path` (or `PY123D_DATA_ROOT`) to a py123d data root: the folder that holds `logs/` and `maps/`.
 
 ## CLIs
 
-- `convert`: py123d output root (`logs/` + `maps/`) -> PufferDrive `.bin`
-- `mapforge`: affine variants of static map `.bin` files
-- `build`: build Docker images for the extraction/conversion pipeline
-- `web`: browser viewer for `.bin` files
+| CLI | Purpose | Entry point |
+| --- | --- | --- |
+| `convert` | py123d data root → one `.bin` per scenario | `src/bin_factory/main.py` |
+| `mapforge` | Affine variants (scale, shear, flip) of map-only `.bin` files | `src/mapforge/affine.py` |
+| `web` | Browser viewer for a folder of `.bin` files | `src/viz/server.py` |
+| `build` | Docker images for both pipeline stages ([docker_tools/README.md](docker_tools/README.md)) | `docker_tools/cli.py` |
 
-## Convert
+`uv run <cli> --help` lists every flag and its default.
 
-Basic use:
+## Presets
+
+A preset is a named set of `convert` flags for one dataset family, kept in `src/bin_factory/presets.toml`. Start each conversion from a preset, then add flags to narrow or override it:
 
 ```bash
-uv run convert --py123d_path /path/to/123d --output ./output
+uv run convert --preset nuplan --split_names nuplan-mini_val --num_scenes 100 \
+  --py123d_path /data/123d --output ./output
 ```
 
-Output files are named `<dataset>__<scene_uuid>.bin`, or `<dataset>__<scenario_id>__<scene_uuid>.bin` when `--scenario_id_field` is not `scene_uuid` (map-only: `<dataset>__<location>.bin`).
-Mental model:
+- A flag that a preset switches on stays on. To switch it off, edit the preset.
+- Dataset names are split-folder prefixes under `logs/` (`nuplan-mini_val` → `nuplan-mini`). For nuPlan-mini, add `--datasets nuplan-mini` to the `nuplan` preset, or name splits with `--split_names` as above.
+- **Memory.** Raw nuPlan logs span minutes, so keep `--duration_s` set (the `nuplan` preset sets 20 s). On out-of-memory errors, lower `--workers`.
+
+## How it works
+
+`convert` finds scenes through the py123d API, then converts each scene on its own, in parallel:
 
 ```text
-py123d output root -> load scene/map -> extract PufferScenario -> transforms -> serialize -> .bin
+discover → extract → validate → transform pipeline → validate → serialize → .bin
 ```
 
-Examples:
+- **Scenario.** One `.bin` holds one scenario: a time window of one log, or a whole map (`--map_only`). In memory it is a `PufferScenario` (`schema.py`):
+  - agents: vehicles, pedestrians, cyclists, other;
+  - objects: signs, cones, traffic lights, barriers;
+  - map: lanes, road lines, road edges, crosswalks;
+  - traffic controls: traffic lights, stop signs, yield signs;
+  - lane graph: shortest-path distances between lanes;
+  - metadata: scenario id, dataset, length, time step.
+- **Extract** (`loader/`) maps py123d types to PufferDrive enums (`puffer_types.py`) and moves the origin to the mean ego position (map-only: the mean lane point). The ego is agent 0. `--emit_metadata` records each origin in `metadata.jsonl`.
+- **Transform pipeline** (`transforms/pipeline.py`) runs ordered stages that edit the scenario in place: geometry cleanup, traffic controls, routes, lane metrics, the lane graph, and last, reindexing of all IDs to `0..n-1`. Flags switch optional stages on or off. The order is load-bearing; the module docstring gives the rules.
+- **Routes** (`transforms/routes.py`) match each vehicle's logged trajectory to a lane sequence and extend it to a dead end. A vehicle with a route is controllable in PufferDrive; all other agents are log-only.
+- **Serialize** (`serialize.py`) writes the `.bin`. The write order in `scenario_to_binary()` is the format spec. `mapforge`, the viewer and PufferDrive read the file back.
+- **Failures** stay per scenario: the run continues, and each failure gets one line in `<output>/failures.jsonl`.
+
+## Code map
+
+| Path | Contents |
+| --- | --- |
+| `src/bin_factory/` | `convert`: CLI, presets, data model, enums, `.bin` writer |
+| `src/bin_factory/loader/` | Scene discovery, extraction, py123d → PufferDrive type maps, validation |
+| `src/bin_factory/transforms/` | One module per pipeline stage; `pipeline.py` sets the order |
+| `src/mapforge/` | `mapforge`: map-only `.bin` reader and writer, affine transforms |
+| `src/viz/` | `web`: FastAPI server; the browser parses the `.bin` (`web/static/binary_parser.js`) |
+| `docker_tools/` | `build`: Dockerfiles, container entrypoints |
+| `tests/` | Tests per package; real py123d fixtures in `tests/py123d_data/` |
+
+## Development
 
 ```bash
-# Parallel conversion
-uv run convert --py123d_path /path/to/123d --output ./output --workers 8
-
-# Filter datasets / splits / logs
-uv run convert --py123d_path /path/to/123d --output ./output \
-  --datasets nuplan --split_types val --num_scenes 100
-
-# Route filtering knobs
-uv run convert --py123d_path /path/to/123d --output ./output \
-  --min_route_valid_points 10 --route_check_timestep 5
-
-# Map-only conversion
-uv run convert --py123d_path /path/to/123d --output ./output --map_only
+uv sync --extra all
+uv run pytest -q
+uv run ty check src/
+uvx pre-commit run --all-files
 ```
 
-### Presets
-
-Presets bundle the right defaults to reproduce a dataset with one command, and
-are the recommended way to convert any dataset. Each pins a dataset family; pick
-a split on top with `--split_names`. Explicit CLI flags always override preset
-values. Defined in `src/bin_factory/presets.toml`.
-
-> **nuPlan:** always convert via `--preset nuplan` (or set `--duration_s`
-> explicitly). Raw nuPlan logs span minutes; loading one without trimming the
-> duration can exhaust RAM. The preset pins `--duration_s 20` for you.
-
-```bash
-uv run convert --preset nuplan --py123d_path /path/to/123d --output ./output
-
-# narrow to a split / override anything inline
-uv run convert --preset nuplan --split_names nuplan-mini_val \
-  --py123d_path /path/to/123d --output ./output --num_scenes 100
-```
-
-Core flags:
-
-| Flag | Default | Description |
-|------|---------|-------------|
-| `--preset` | none | Apply a dataset preset (`av2`/`carla`/`nuplan`/`nurec`/`nuscenes`/`opendrive`/`wod-motion`) |
-| `--py123d_path` | `PY123D_DATA_ROOT` or required | Path to 123D dataset with `logs/` and `maps/` |
-| `--output` | `./output` | Directory for `.bin` files |
-| `--workers` | `0` | Parallel workers (`0` = 80% of CPU cores) |
-| `--chunk_target_scenes` | `10000` | Scenarios per worker dispatch batch |
-| `--validate_level` | `1` | Validation strictness |
-| `--log_level` | `INFO` | Root logging level (`DEBUG`/`INFO`/`WARNING`/`ERROR`/`CRITICAL`) |
-
-Failures are written to `failures.jsonl` under `--output`. With `--emit_metadata`, `metadata.jsonl` gets one row per converted scenario (bin path, id, dataset, length, dt, recentring centroid).
-
-Filtering flags:
-
-| Flag | Default | Description |
-|------|---------|-------------|
-| `--num_scenes` | all | Limit number of scenarios |
-| `--datasets` | all | Dataset names to include |
-| `--split_types` | all | Split types to include |
-| `--split_names` | all | Split names to include |
-| `--log_names` | all | Specific log names to include |
-| `--scene_uuids` | all | Specific scene UUIDs to include (debugging) |
-| `--duration_s` | `0` | Scenario duration in seconds, `0` = full |
-| `--map_only` | off | Load map-only scenarios |
-
-Geometry + route flags:
-
-| Flag | Default | Description |
-|------|---------|-------------|
-| `--max_segment_length` | `10.0` | Max segment length for polyline interpolation |
-| `--area_threshold` | `0.1` | Polyline simplification threshold, `0` = off |
-| `--min_route_valid_points` | `0.0` | Min valid trajectory percentage for route computation (`0`-`100`) |
-| `--route_check_timestep` | `0` | Timestep that must be valid for route computation |
-| `--no_reindex` | off | Skip reindexing element IDs to contiguous `range(0, n)` |
-| `--no_speed_zones` | off | Skip the per-lane speed zone section (`SPDZONE1`) |
-| `--speed_zone_min_extent_m` | `100.0` | Merge smaller zones into a same-limit neighbour across a junction, `0` = off |
-| `--speed_zone_opposite_gap_m` | `8.0` | Max gap between opposite-direction lanes to count as one road, `0` = off |
-| `--non_drivable_shoulders` | off | Add road edges between lanes and shoulders outside junctions (shoulders become off-road) |
-| `--ramp_shoulder_widening_m` | `0.0` | With `--non_drivable_shoulders`: push ramp shoulder edges up to this far out (`0`-`5`) |
-| `--reverse_road_edges` | off | Reverse road-edge polyline order (Waymo convention) |
-| `--emit_metadata` | off | Write `metadata.jsonl` alongside the `.bin` files |
-| `--interpolate_tl` | off | Interpolate traffic light states from vehicle trajectories |
-| `--invalid_agent_overlap` | off | Zero out log-only agents whose bbox overlaps an active agent during replay |
-
-Validation levels:
-
-| Level | Behavior |
-|------|----------|
-| `0` | Skip validation |
-| `1` | Schema checks: required keys, container types, array shapes, and length consistency |
-| `2` | Semantic checks: schema plus topology refs, finite values, valid traffic-light states, and ego-only temporal sanity |
-
-## Static Map Augmentation
-
-The `mapforge` CLI generates affine-transformed variants of static map `.bin` files.
-Transforms are grouped into families: `scale`, `shear`, `flip` (the catalog lives in
-`src/mapforge/affine.py`). Pick families with `--groups` (default: all). Original maps
-are always copied alongside the variants.
-
-```bash
-# All groups (scale + shear + flip)
-uv run mapforge --input_dir data/static_maps --output_dir data/static_maps_aug
-
-# Only specific groups
-uv run mapforge --groups flip --input_dir data/static_maps --output_dir data/static_maps_flip
-uv run mapforge --groups scale shear --input_dir data/static_maps --output_dir data/static_maps_warp
-```
-
-| Flag | Default | Description |
-|------|---------|-------------|
-| `--groups` | all groups | Subset of families to run (`scale`/`shear`/`flip`) |
-| `--input_dir` | required | Directory of source `.bin` maps |
-| `--output_dir` | required | Directory for augmented `.bin` files |
-
-## Web Viewer
-
-```bash
-uv sync --extra viz
-uv run web --dir ./output --port 8080
-```
-
-- browse `.bin` scenarios from a directory
-- inspect map, agents, route, and traffic controls
-- playback, follow-ego, selection, and layer toggles
-
-## Docker Images
-
-```bash
-# Build py123d image
-uv run build py123d --dataset nuplan-mini
-
-```
-
-Images are portable - run them however you want (`docker run`, Kubernetes, etc.).
-
-- `py123d-<dataset>` is an opinionated BEV-oriented extractor with raw sensors disabled
-- `123drive:latest` is a thin uv-backed runtime image built from the current checkout and forwards args directly to `convert`
-- `build` requires Docker
-- Dockerfiles require BuildKit because they use `RUN --mount=type=cache`
-
-## Docs
-
-- Binary format: `docs/binary-format.md`
-- Route search notes: `docs/route-algorithm.md`
+CI runs the same checks. Agents start at [AGENTS.md](AGENTS.md).
