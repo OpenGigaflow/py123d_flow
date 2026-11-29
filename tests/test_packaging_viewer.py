@@ -95,7 +95,7 @@ def test_export_cleans_up_disconnected_upload(tmp_path, monkeypatch):
 
 
 def test_docker_context_is_selective():
-    dockerfile = (ROOT / "docker_tools" / "dockerfiles" / "123drive.Dockerfile").read_text()
+    dockerfile = (ROOT / "docker_tools" / "dockerfiles" / "py123d_flow.Dockerfile").read_text()
     dockerignore = (ROOT / ".dockerignore").read_text()
 
     assert "COPY . " not in dockerfile

@@ -1,9 +1,9 @@
-# 123Drive
+# py123d_flow
 
 Convert [py123d](https://github.com/kesai-labs/py123d) Arrow datasets into [PufferDrive](https://github.com/Emerge-Lab/PufferDrive) `.bin` scenarios.
 
 ```text
-raw dataset → [py123d] → .arrow → [123Drive] → .bin → PufferDrive
+raw dataset → [py123d] → .arrow → [py123d_flow] → .bin → PufferDrive
 ```
 
 ## Install

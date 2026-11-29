@@ -5,7 +5,7 @@
 | Image | Dockerfile | Stage |
 | --- | --- | --- |
 | `py123d-<dataset>` | `dockerfiles/py123d.Dockerfile` | raw dataset → py123d Arrow, without camera, lidar and custom modalities |
-| `123drive` | `dockerfiles/123drive.Dockerfile` | py123d Arrow → PufferDrive `.bin` |
+| `py123d_flow` | `dockerfiles/py123d_flow.Dockerfile` | py123d Arrow → PufferDrive `.bin` |
 
 ## Build
 
@@ -13,11 +13,11 @@ Docker needs BuildKit, because the Dockerfiles use `RUN --mount=type=cache`.
 
 ```bash
 uv run build py123d --dataset nuplan-mini   # dataset names: DATASETS in cli.py
-uv run build 123drive                       # packs the current checkout
-uv run build 123drive --dry_run             # prints the docker commands only
+uv run build py123d_flow                    # packs the current checkout
+uv run build py123d_flow --dry_run          # prints the docker commands only
 ```
 
-- To build another 123Drive version, check it out first.
+- To build another py123d_flow version, check it out first.
 - `py123d-<dataset>` clones the py123d tag set by `PY123D_VERSION` in its Dockerfile. Keep that tag inside the `py123d` range in `pyproject.toml`, so both stages agree on the Arrow format.
 - `--push <registry>` also tags and pushes the image.
 
@@ -36,7 +36,7 @@ docker run --rm \
 docker run --rm \
   -v /data/py123d_out:/input -v /data/bins:/output \
   --shm-size=10g --ulimit nofile=1048576:1048576 \
-  123drive --preset nuplan --datasets nuplan-mini --workers 8
+  py123d_flow --preset nuplan --datasets nuplan-mini --workers 8
 ```
 
 `py123d_entrypoint.py` lists the arguments of the `py123d-<dataset>` image.

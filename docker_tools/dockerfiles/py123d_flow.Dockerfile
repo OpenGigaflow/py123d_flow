@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libxcb1 \
     && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /app/123Drive
+WORKDIR /app/py123d_flow
 
 COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY src ./src
@@ -21,8 +21,8 @@ COPY docker_tools ./docker_tools
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
 
-COPY docker_tools/123drive_entrypoint.py /app/123drive_entrypoint.py
+COPY docker_tools/py123d_flow_entrypoint.py /app/py123d_flow_entrypoint.py
 
 VOLUME ["/input", "/output"]
 
-ENTRYPOINT ["python", "/app/123drive_entrypoint.py"]
+ENTRYPOINT ["python", "/app/py123d_flow_entrypoint.py"]

@@ -14,54 +14,6 @@ resolution-markers = [
 ]
 
 [[package]]
-name = "123drive"
-version = "0.3.2"
-source = { editable = "." }
-dependencies = [
-    { name = "joblib" },
-    { name = "numpy" },
-    { name = "py123d" },
-    { name = "scipy" },
-    { name = "shapely" },
-    { name = "tqdm" },
-]
-
-[package.optional-dependencies]
-all = [
-    { name = "fastapi" },
-    { name = "pytest" },
-    { name = "ruff" },
-    { name = "ty" },
-    { name = "uvicorn", extra = ["standard"] },
-]
-dev = [
-    { name = "pytest" },
-    { name = "ruff" },
-    { name = "ty" },
-]
-viz = [
-    { name = "fastapi" },
-    { name = "uvicorn", extra = ["standard"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "123drive", extras = ["viz", "dev"], marker = "extra == 'all'" },
-    { name = "fastapi", marker = "extra == 'viz'" },
-    { name = "joblib" },
-    { name = "numpy" },
-    { name = "py123d", specifier = ">=0.6.0,<0.8" },
-    { name = "pytest", marker = "extra == 'dev'" },
-    { name = "ruff", marker = "extra == 'dev'" },
-    { name = "scipy" },
-    { name = "shapely" },
-    { name = "tqdm" },
-    { name = "ty", marker = "extra == 'dev'", specifier = "==0.0.48" },
-    { name = "uvicorn", extras = ["standard"], marker = "extra == 'viz'" },
-]
-provides-extras = ["viz", "dev", "all"]
-
-[[package]]
 name = "aiohappyeyeballs"
 version = "2.6.2"
 source = { registry = "https://pypi.org/simple" }
@@ -2632,6 +2584,54 @@ sdist = { url = "https://files.pythonhosted.org/packages/b7/e9/f92502fdfd138edb6
 wheels = [
     { url = "https://files.pythonhosted.org/packages/99/9c/11a8392fcb71c126355b579d6a7a436e597c6bef5648a97d190ce342f5ed/py123d-0.6.0-py3-none-any.whl", hash = "sha256:0b0763b4853d5966f7966bbae956512608c39f04e9397eb45c91aab5efdf5b95", size = 23589948, upload-time = "2026-06-28T15:49:16.27Z" },
 ]
+
+[[package]]
+name = "py123d-flow"
+version = "0.3.2"
+source = { editable = "." }
+dependencies = [
+    { name = "joblib" },
+    { name = "numpy" },
+    { name = "py123d" },
+    { name = "scipy" },
+    { name = "shapely" },
+    { name = "tqdm" },
+]
+
+[package.optional-dependencies]
+all = [
+    { name = "fastapi" },
+    { name = "pytest" },
+    { name = "ruff" },
+    { name = "ty" },
+    { name = "uvicorn", extra = ["standard"] },
+]
+dev = [
+    { name = "pytest" },
+    { name = "ruff" },
+    { name = "ty" },
+]
+viz = [
+    { name = "fastapi" },
+    { name = "uvicorn", extra = ["standard"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", marker = "extra == 'viz'" },
+    { name = "joblib" },
+    { name = "numpy" },
+    { name = "py123d", specifier = ">=0.6.0,<0.8" },
+    { name = "py123d-flow", extras = ["viz", "dev"], marker = "extra == 'all'" },
+    { name = "pytest", marker = "extra == 'dev'" },
+    { name = "ruff", marker = "extra == 'dev'" },
+    { name = "scipy" },
+    { name = "shapely" },
+    { name = "tqdm" },
+    { name = "ty", marker = "extra == 'dev'", specifier = "==0.0.48" },
+    { name = "uvicorn", extras = ["standard"], marker = "extra == 'viz'" },
+]
+provides-extras = ["viz", "dev", "all"]
 
 [[package]]
 name = "pyarrow"

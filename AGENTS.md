@@ -1,6 +1,6 @@
 # AGENTS.md
 
-123Drive converts py123d Arrow data into PufferDrive `.bin` scenarios. Before the first change, read the `README.md` sections "How it works" and "Code map". Flags and defaults: `uv run <cli> --help`.
+py123d_flow converts py123d Arrow data into PufferDrive `.bin` scenarios. Before the first change, read the `README.md` sections "How it works" and "Code map". Flags and defaults: `uv run <cli> --help`.
 
 ## Verify
 
